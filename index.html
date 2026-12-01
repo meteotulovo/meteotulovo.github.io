@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Метео Тулово</title>
+<script src="https://telegram.org/js/telegram-web-app.js" async></script>
+<style>
+  :root {
+    --bg1: #18265a; --bg2: #2a3b7d; --card: rgba(255,255,255,0.075); --card-b: rgba(255,255,255,0.09);
+    --tx: #ffffff; --tx2: #c3cbec; --tx3: #8f9bcc; --acc: #7cc4ff; --sun: #ffcf4a;
+    --y: #ffd23f; --o: #ff9a3c; --r: #ff5a5a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--bg1); }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+    color: var(--tx); min-height: 100vh; -webkit-font-smoothing: antialiased;
+    background: linear-gradient(180deg, var(--bg2) 0%, var(--bg1) 420px, #141f4a 100%);
+    padding: 16px 14px 28px; max-width: 520px; margin: 0 auto;
+  }
+  .muted { color: var(--tx2); } .dim { color: var(--tx3); }
+  /* горе */
+  .loc { display: flex; align-items: center; gap: 6px; font-size: 19px; font-weight: 600; }
+  .loc svg { width: 18px; height: 18px; }
+  .hero { display: flex; justify-content: space-between; align-items: flex-start; margin: 6px 0 2px; }
+  .big { font-size: 92px; font-weight: 300; line-height: 1; letter-spacing: -3px; }
+  .hero .ico { width: 92px; height: 92px; margin-top: 4px; }
+  .cond { font-size: 22px; font-weight: 600; margin-top: 2px; }
+  .hilo { font-size: 15px; margin-top: 6px; } .hilo b { font-weight: 600; }
+  .stamp { font-size: 12.5px; margin-top: 8px; display: flex; align-items: center; gap: 6px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; display: inline-block; }
+  .dot.off { background: var(--r); }
+  /* карти */
+  .card { background: var(--card); border: 1px solid var(--card-b); border-radius: 20px; padding: 16px; margin-top: 12px; }
+  .ttl { font-size: 13px; color: var(--tx2); display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+  .ttl svg { width: 15px; height: 15px; }
+  .lead { font-size: 17px; font-weight: 600; line-height: 1.35; }
+  .warn { border-left: 5px solid var(--y); }
+  .warn.n3 { border-left-color: var(--o); } .warn.n4 { border-left-color: var(--r); }
+  .warn summary { list-style: none; cursor: pointer; }
+  .warn summary::-webkit-details-marker { display: none; }
+  .warn .more { font-size: 14px; color: var(--tx2); margin-top: 8px; line-height: 1.45; white-space: pre-line; }
+  /* по часове */
+  .hscroll { overflow-x: auto; margin: 12px -16px 0; padding: 0 16px; scrollbar-width: none; }
+  .hscroll::-webkit-scrollbar { display: none; }
+  .hours { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 54px; }
+  .hcol { text-align: center; font-size: 13px; }
+  .hcol .h { color: var(--tx2); }
+  .hcol svg.i { width: 30px; height: 30px; margin: 6px auto 2px; display: block; }
+  .hcol .p { font-size: 12px; color: var(--acc); height: 16px; }
+  .hcol .t { font-size: 16px; font-weight: 600; margin-top: 46px; }
+  .hline { position: absolute; left: 0; top: 74px; pointer-events: none; }
+  /* валежи – стълбчета */
+  .bars { display: flex; align-items: flex-end; gap: 4px; height: 120px; margin-top: 6px; }
+  .bar { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+  .bar i { display: block; width: 100%; border-radius: 4px 4px 0 0; background: linear-gradient(180deg, #9fd6ff, #4f7fd6); min-height: 2px; }
+  .bar span { font-size: 10.5px; color: var(--tx2); margin-bottom: 3px; }
+  .barx { display: flex; gap: 4px; margin-top: 4px; } .barx span { flex: 1; text-align: center; font-size: 10.5px; color: var(--tx3); }
+  /* по дни */
+  .day { display: grid; grid-template-columns: 1fr 58px 34px 44px 44px; align-items: center; padding: 11px 0; border-top: 1px solid rgba(255,255,255,0.07); font-size: 16px; }
+  .day:first-of-type { border-top: 0; }
+  .day .n { font-weight: 600; } .day .n small { display: block; font-weight: 400; font-size: 12px; color: var(--tx3); margin-top: 1px; }
+  .day .p { font-size: 12.5px; color: var(--acc); text-align: right; padding-right: 6px; }
+  .day svg { width: 28px; height: 28px; }
+  .day .mx { text-align: right; font-weight: 600; } .day .mn { text-align: right; color: var(--tx2); }
+  /* малки карти */
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+  .grid .card { margin-top: 0; min-height: 150px; display: flex; flex-direction: column; }
+  .val { font-size: 30px; font-weight: 600; margin-top: auto; }
+  .val small { font-size: 15px; font-weight: 500; color: var(--tx2); }
+  .note { font-size: 14px; font-weight: 600; line-height: 1.3; }
+  .scale { position: relative; height: 6px; border-radius: 3px; margin-top: 10px; }
+  .scale b { position: absolute; top: -3px; width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 2px solid #1b2a5c; transform: translateX(-50%); }
+  .sc-aqi { background: linear-gradient(90deg, #50f0e6, #50ccaa, #f0e641, #ff5050, #960032, #7d2181); }
+  .sc-uv { background: linear-gradient(90deg, #4ade80, #facc15, #fb923c, #ef4444, #a855f7); }
+  .sc-hum { background: linear-gradient(90deg, #a5f3fc, #38bdf8, #2563eb); }
+  .comp { width: 104px; height: 104px; margin: 4px auto 0; display: block; }
+  .gauge { width: 120px; height: 74px; margin: 2px auto 0; display: block; }
+  /* слънце */
+  .sunarc { width: 100%; height: 110px; display: block; }
+  .sunrow { display: flex; justify-content: space-between; font-size: 17px; font-weight: 600; margin-top: 2px; }
+  .sunrow small { display: block; font-size: 12px; color: var(--tx3); font-weight: 400; }
+  /* 24 часа */
+  .chart { width: 100%; height: 170px; display: block; }
+  .list li { list-style: none; font-size: 14px; color: var(--tx2); padding: 4px 0; }
+  .foot { font-size: 11.5px; color: var(--tx3); text-align: center; margin-top: 18px; line-height: 1.6; }
+  .btn { display: inline-block; margin-top: 10px; padding: 9px 18px; border-radius: 20px; background: rgba(255,255,255,0.12); color: #fff; border: 0; font-size: 14px; }
+  .center { text-align: center; padding: 60px 10px; color: var(--tx2); }
+</style>
+</head>
+<body>
+<div id="app"><div class="center">Зареждане…</div></div>
+
+<script>
+// Откъде идват данните – уеб приложението на бота (Google Apps Script)
+var API = 'https://script.google.com/macros/s/AKfycbxAGvIjTIY749Avmq1eFJ77XLctF6sm02oayBmbM_CrsGhK1htYewXaUlYxAQGqA3Un/exec?api=1';
+
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function n0(v) { return v == null ? '–' : String(Math.round(v)).replace('-', '−'); }
+function n1(v) { return v == null ? '–' : (Math.round(v * 10) / 10).toFixed(1).replace('.', ',').replace('-', '−'); }
+function deg(v) { return n0(v) + '°'; }
+
+// ---------- иконки (прости линии, без емоджита) ----------
+var C_SUN = '#ffcf4a', C_CL = '#e8edff', C_CL2 = '#aab6e6', C_RAIN = '#7cc4ff';
+function sunG(cx, cy, r) {
+  var s = '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="' + C_SUN + '"/>';
+  for (var a = 0; a < 8; a++) {
+    var t = a * Math.PI / 4, x1 = cx + Math.cos(t) * (r + 3), y1 = cy + Math.sin(t) * (r + 3), x2 = cx + Math.cos(t) * (r + 7), y2 = cy + Math.sin(t) * (r + 7);
+    s += '<line x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1) + '" stroke="' + C_SUN + '" stroke-width="2.4" stroke-linecap="round"/>';
+  }
+  return s;
+}
+function moonG(cx, cy, r) { return '<path d="M' + (cx + r * 0.3) + ' ' + (cy - r) + 'a' + r + ' ' + r + ' 0 1 0 ' + (r * 0.75) + ' ' + (r * 1.55) + 'a' + (r * 0.8) + ' ' + (r * 0.8) + ' 0 0 1 -' + (r * 0.75) + ' -' + (r * 1.55) + 'z" fill="#ffe7a3"/>'; }
+function cloudG(x, y, s, col) { // облак с ширина ~ 30*s
+  return '<path transform="translate(' + x + ',' + y + ') scale(' + s + ')" d="M7 22h17a6 6 0 0 0 .6-11.97A8.5 8.5 0 0 0 8.4 9.6 6.2 6.2 0 0 0 7 22z" fill="' + (col || C_CL) + '"/>';
+}
+function dropsG(y) { return '<g stroke="' + C_RAIN + '" stroke-width="2.4" stroke-linecap="round"><line x1="13" y1="' + y + '" x2="11" y2="' + (y + 6) + '"/><line x1="20" y1="' + y + '" x2="18" y2="' + (y + 6) + '"/><line x1="27" y1="' + y + '" x2="25" y2="' + (y + 6) + '"/></g>'; }
+function snowG(y) { var s = ''; [12, 20, 28].forEach(function (x) { s += '<g stroke="#fff" stroke-width="1.8" stroke-linecap="round"><line x1="' + x + '" y1="' + (y - 3) + '" x2="' + x + '" y2="' + (y + 3) + '"/><line x1="' + (x - 2.6) + '" y1="' + (y - 1.5) + '" x2="' + (x + 2.6) + '" y2="' + (y + 1.5) + '"/><line x1="' + (x - 2.6) + '" y1="' + (y + 1.5) + '" x2="' + (x + 2.6) + '" y2="' + (y - 1.5) + '"/></g>'; }); return s; }
+function ikona(vid, nosht, cls) {
+  var g = '', sky = nosht ? moonG(14, 13, 8) : sunG(14, 13, 6.5);
+  switch (vid) {
+    case 'yasno': g = nosht ? moonG(18, 18, 11) : sunG(20, 20, 9); break;
+    case 'predimno': g = sky + cloudG(12, 14, 0.85); break;
+    case 'chastichno': g = sky + cloudG(8, 10, 1.05); break;
+    case 'oblachno': g = cloudG(2, 4, 0.95, C_CL2) + cloudG(7, 9, 1.05); break;
+    case 'magla': g = cloudG(5, 2, 1, C_CL2) + '<g stroke="' + C_CL + '" stroke-width="2.4" stroke-linecap="round"><line x1="7" y1="29" x2="33" y2="29"/><line x1="11" y1="34" x2="29" y2="34"/></g>'; break;
+    case 'dazhd': g = cloudG(4, 1, 1.05) + dropsG(28); break;
+    case 'prevalyavane': g = sky + cloudG(8, 6, 1) + dropsG(31); break;
+    case 'snyag': g = cloudG(4, 1, 1.05) + snowG(31); break;
+    case 'burya': g = cloudG(4, 1, 1.05, C_CL2) + '<path d="M21 24l-5 8h5l-3 7 8-10h-5l3-5z" fill="' + C_SUN + '"/>'; break;
+    case 'vyatar': g = '<g stroke="' + C_CL + '" stroke-width="2.4" fill="none" stroke-linecap="round"><path d="M5 15h20a4 4 0 1 0-4-4"/><path d="M5 22h26a4 4 0 1 1-4 4"/><path d="M5 29h14"/></g>'; break;
+    default: g = sky + cloudG(8, 10, 1.05);
+  }
+  return '<svg class="' + (cls || 'i') + '" viewBox="0 0 40 40">' + g + '</svg>';
+}
+var IC = {
+  pin: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>',
+  drop: '<svg viewBox="0 0 24 24" fill="#7cc4ff"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/></svg>',
+  warn: '<svg viewBox="0 0 24 24" fill="none" stroke="#c3cbec" stroke-width="2"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>',
+  clock: '<svg viewBox="0 0 24 24" fill="none" stroke="#c3cbec" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  cal: '<svg viewBox="0 0 24 24" fill="none" stroke="#c3cbec" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+  wind: '<svg viewBox="0 0 24 24" fill="none" stroke="#c3cbec" stroke-width="2" stroke-linecap="round"><path d="M3 9h12a3 3 0 1 0-3-3M3 15h16a3 3 0 1 1-3 3"/></svg>',
+  air: '<svg viewBox="0 0 24 24" fill="none" stroke="#c3cbec" stroke-width="2" stroke-linecap="round"><path d="M4 8h10M4 12h16M4 16h8"/></svg>',
+  uv: '<svg viewBox="0 0 24 24" fill="none" stroke="#c3cbec" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg>',
+  gauge: '<svg viewBox="0 0 24 24" fill="none" stroke="#c3cbec" stroke-width="2"><path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-5"/></svg>',
+  rain: '<svg viewBox="0 0 24 24" fill="none" stroke="#c3cbec" stroke-width="2" stroke-linecap="round"><path d="M7 15h10a4 4 0 0 0 .4-8 6 6 0 0 0-11.4 2A3 3 0 0 0 7 15z"/><path d="M9 18l-1 3M13 18l-1 3M17 18l-1 3"/></svg>',
+  chart: '<svg viewBox="0 0 24 24" fill="none" stroke="#c3cbec" stroke-width="2" stroke-linecap="round"><path d="M3 20h18M5 16l4-6 4 3 6-8"/></svg>',
+  sun: '<svg viewBox="0 0 24 24" fill="none" stroke="#c3cbec" stroke-width="2"><path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 7v3M5 11l2 1.5M19 11l-2 1.5"/></svg>',
+  globe: '<svg viewBox="0 0 24 24" fill="none" stroke="#c3cbec" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>'
+};
+
+// ---------- части на екрана ----------
+function hero(d) {
+  var s = d.sega || {}, dn = d.dnes || {};
+  var nosht = (d.chasove && d.chasove[0]) ? d.chasove[0].nosht : false;
+  var h = '<div class="loc">' + IC.pin + esc(d.mesto || 'Тулово') + '</div>';
+  h += '<div class="hero"><div><div class="big">' + deg(s.t) + '</div><div class="cond">' + esc(d.opis || '') + '</div></div>' + ikona(d.vid, nosht, 'ico') + '</div>';
+  h += '<div class="hilo">↑ <b>' + deg(dn.max) + '</b> &nbsp;↓ <b>' + deg(dn.min) + '</b> &nbsp;·&nbsp; Усеща се като <b>' + deg(s.usesta) + '</b></div>';
+  h += '<div class="stamp muted"><span class="dot' + (s.online === false ? ' off' : '') + '"></span>' +
+       (s.online === false ? 'Станцията не подава данни от ' + esc(s.chas) : 'Станцията в Тулово · ' + esc(s.chas || d.generirano)) + '</div>';
+  return h;
+}
+
+function warnings(d) {
+  return (d.nimh || []).map(function (k) {
+    var cv = { 2: 'Жълт', 3: 'Оранжев', 4: 'Червен' }[k.nivo] || 'Жълт';
+    return '<details class="card warn n' + k.nivo + '"><summary><div class="ttl">' + IC.warn + cv + ' код · НИМХ</div>' +
+      '<div class="lead">' + esc(k.sabitie) + '</div><div class="muted" style="font-size:14px;margin-top:4px">' + esc(k.koga) + ' · натисни за подробности</div></summary>' +
+      '<div class="more">' + esc(k.opis || '') + '</div></details>';
+  }).join('');
+}
+
+function hours(d) {
+  var c = (d.chasove || []).map(function (x, i) {   // „Сега“ – измереното от станцията
+    return (i === 0 && d.sega && d.sega.t != null) ? Object.assign({}, x, { t: d.sega.t }) : x;
+  });
+  if (!c.length) return '';
+  var W = 54, temps = c.map(function (x) { return x.t; }).filter(function (v) { return v != null; });
+  var mn = Math.min.apply(null, temps), mx = Math.max.apply(null, temps), rg = Math.max(mx - mn, 1);
+  var pts = c.map(function (x, i) { return [i * W + W / 2, 8 + (1 - (x.t - mn) / rg) * 26]; });
+  var line = '<svg class="hline" width="' + (c.length * W) + '" height="44"><polyline points="' + pts.map(function (p) { return p[0] + ',' + p[1].toFixed(1); }).join(' ') +
+    '" fill="none" stroke="#ffcf4a" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>' +
+    pts.map(function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1].toFixed(1) + '" r="3" fill="#ffcf4a"/>'; }).join('') + '</svg>';
+  var cols = c.map(function (x, i) {
+    return '<div class="hcol"><div class="h">' + (i === 0 ? 'Сега' : (x.ch < 10 ? '0' : '') + x.ch + ' ч') + '</div>' + ikona(x.vid, x.nosht) +
+      '<div class="p">' + (x.shans >= 10 ? x.shans + '%' : '') + '</div><div class="t">' + deg(x.t) + '</div></div>';
+  }).join('');
+  var lead = d.zaglavie ? d.zaglavie : '';
+  return '<div class="card"><div class="ttl">' + IC.clock + 'Следващите 24 часа</div>' + (lead ? '<div class="lead">' + esc(lead) + '</div>' : '') +
+    '<div class="hscroll"><div class="hours">' + cols + line + '</div></div></div>';
+}
+
+function rainBars(d) {
+  var c = (d.chasove || []).slice(0, 12);
+  var sum = c.reduce(function (a, x) { return a + (x.mm || 0); }, 0);
+  if (sum < 0.2) return '';
+  var mx = Math.max.apply(null, c.map(function (x) { return x.mm || 0; }));
+  var b = c.map(function (x) {
+    var hgt = mx ? Math.round((x.mm || 0) / mx * 92) : 0;
+    return '<div class="bar"><span>' + (x.mm >= 0.1 ? n1(x.mm) : '') + '</span><i style="height:' + hgt + 'px"></i></div>';
+  }).join('');
+  var lbl = c.map(function (x, i) { return '<span>' + (i % 2 === 0 ? (x.ch < 10 ? '0' : '') + x.ch : '') + '</span>'; }).join('');
+  return '<div class="card"><div class="ttl">' + IC.rain + 'Валеж по часове, л/м²</div><div class="lead">Общо около ' + n1(sum) + ' л/м² за 12 часа</div>' +
+    '<div class="bars">' + b + '</div><div class="barx">' + lbl + '</div></div>';
+}
+
+function days(d) {
+  var r = (d.dni || []).map(function (x) {
+    var sub = [];
+    if (x.mm >= 1) sub.push(n0(x.mm) + ' л/м²');
+    if (x.vyatar >= 30) sub.push('вятър ' + n0(x.vyatar) + ' km/h');
+    return '<div class="day"><div class="n">' + esc(x.ime) + (sub.length ? '<small>' + esc(sub.join(' · ')) + '</small>' : '') + '</div>' +
+      '<div class="p">' + (x.shans >= 10 ? x.shans + '%' : '') + '</div>' + ikona(x.vid, false) +
+      '<div class="mx">' + deg(x.max) + '</div><div class="mn">' + deg(x.min) + '</div></div>';
+  }).join('');
+  return r ? '<div class="card"><div class="ttl">' + IC.cal + 'Следващите дни</div>' + r + '</div>' : '';
+}
+
+function marker(pct) { return '<b style="left:' + Math.max(0, Math.min(100, pct)).toFixed(0) + '%"></b>'; }
+
+function tiles(d) {
+  var s = d.sega || {}, dn = d.dnes || {}, v = d.vazduh, t = [];
+  // Въздух
+  if (v) t.push('<div class="card"><div class="ttl">' + IC.air + 'Въздух</div><div class="note">' + esc(cap(v.ime)) + '</div>' +
+    '<div class="val">' + n0(v.aqi) + ' <small>индекс</small></div><div class="scale sc-aqi">' + marker(v.aqi / 120 * 100) + '</div>' +
+    '<div class="dim" style="font-size:12px;margin-top:8px">' + esc((v.dni || []).map(function (x) { return x.ime + ': ' + x.nivo; }).join(' · ')) + '</div></div>');
+  // UV
+  if (s.uv != null) t.push('<div class="card"><div class="ttl">' + IC.uv + 'UV индекс</div><div class="note">' + esc(uvTxt(s.uv)) + '</div>' +
+    '<div class="val">' + n0(s.uv) + '</div><div class="scale sc-uv">' + marker(s.uv / 11 * 100) + '</div></div>');
+  // Вятър
+  if (s.vyatar != null) {
+    var a = s.posoka == null ? 0 : s.posoka;
+    t.push('<div class="card"><div class="ttl">' + IC.wind + 'Вятър</div>' +
+      '<svg class="comp" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="2"/>' +
+      '<text x="50" y="14" fill="#ff7b7b" font-size="10" text-anchor="middle" font-weight="700">С</text><text x="50" y="94" fill="#c3cbec" font-size="10" text-anchor="middle">Ю</text>' +
+      '<text x="90" y="54" fill="#c3cbec" font-size="10" text-anchor="middle">И</text><text x="10" y="54" fill="#c3cbec" font-size="10" text-anchor="middle">З</text>' +
+      (s.posoka == null || s.vyatar < 1 ? '' : '<g transform="rotate(' + (a + 180) + ' 50 50)"><path d="M50 14 L56 30 L50 26 L44 30 Z" fill="#fff"/><line x1="50" y1="26" x2="50" y2="80" stroke="#fff" stroke-width="2"/></g>') +
+      '<text x="50" y="49" fill="#fff" font-size="17" font-weight="700" text-anchor="middle">' + n0(s.vyatar) + '</text><text x="50" y="62" fill="#c3cbec" font-size="9" text-anchor="middle">km/h</text></svg>' +
+      '<div class="muted" style="font-size:12.5px;text-align:center;margin-top:4px">' + (s.vyatar < 1 ? 'Тихо' : 'От ' + esc(s.posokaIme)) + ' · порив ' + n0(s.poriv) + '</div></div>');
+  }
+  // Налягане
+  if (s.nal != null) {
+    var f = Math.max(0, Math.min(1, (s.nal - 980) / 60)), ang = Math.PI * (1 - f), x = 60 + Math.cos(ang) * 46, y = 62 - Math.sin(ang) * 46;
+    t.push('<div class="card"><div class="ttl">' + IC.gauge + 'Налягане</div><div class="note">' + esc(cap((s.nalTrend || '').replace(/^[^А-Яа-я]+/, '')) || ' ') + '</div>' +
+      '<svg class="gauge" viewBox="0 0 120 74"><path d="M14 62a46 46 0 0 1 92 0" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="7" stroke-linecap="round"/>' +
+      '<path d="M14 62a46 46 0 0 1 ' + (x - 14).toFixed(1) + ' ' + (y - 62).toFixed(1) + '" fill="none" stroke="#7cc4ff" stroke-width="7" stroke-linecap="round"/>' +
+      '<text x="60" y="58" fill="#fff" font-size="18" font-weight="700" text-anchor="middle">' + n0(s.nal) + '</text><text x="60" y="71" fill="#c3cbec" font-size="9" text-anchor="middle">hPa</text></svg></div>');
+  }
+  // Влажност
+  if (s.vlazh != null) t.push('<div class="card"><div class="ttl">' + IC.drop.replace('<svg', '<svg style="width:15px;height:15px"') + 'Влажност</div>' +
+    '<div class="note">Точка на оросяване ' + deg(s.rosa) + '</div><div class="val">' + n0(s.vlazh) + '%</div><div class="scale sc-hum">' + marker(s.vlazh) + '</div>' +
+    (dn.vlMin != null ? '<div class="dim" style="font-size:12px;margin-top:8px">Днес ' + n0(dn.vlMin) + '–' + n0(dn.vlMax) + '%</div>' : '') + '</div>');
+  // Валеж днес
+  if (s.valezhDnes != null) t.push('<div class="card"><div class="ttl">' + IC.rain + 'Валеж днес</div>' +
+    '<div class="note">' + (s.intenzitet > 0 ? 'Вали в момента – ' + n1(s.intenzitet) + ' л/м² в час' : 'Не вали в момента') + '</div>' +
+    '<div class="val">' + n1(s.valezhDnes) + ' <small>л/м²</small></div>' +
+    (dn.porivMax != null ? '<div class="dim" style="font-size:12px;margin-top:8px">Най-силен порив днес ' + n0(dn.porivMax) + ' km/h</div>' : '') + '</div>');
+  return t.length ? '<div class="grid">' + t.join('') + '</div>' : '';
+}
+function cap(s) { s = String(s || ''); return s.charAt(0).toUpperCase() + s.slice(1); }
+function uvTxt(u) { return u < 3 ? 'Нисък' : u < 6 ? 'Умерен' : u < 8 ? 'Висок' : u < 11 ? 'Много висок' : 'Екстремен'; }
+
+function today(d) {
+  var dn = d.dnes; if (!dn) return '';
+  return '<div class="card"><div class="ttl">' + IC.cal + 'Днес досега</div>' +
+    '<div class="sunrow"><div>↑ ' + deg(dn.max) + '<small>най-топло, ' + esc(dn.maxChas || '–') + '</small></div>' +
+    '<div style="text-align:right">↓ ' + deg(dn.min) + '<small>най-студено, ' + esc(dn.minChas || '–') + '</small></div></div></div>';
+}
+
+function sun(d) {
+  var s = d.slance; if (!s) return '';
+  function mins(t) { var p = String(t).split(':'); return +p[0] * 60 + +p[1]; }
+  var now = new Date(), nm = now.getHours() * 60 + now.getMinutes();
+  var f = (nm - mins(s.izgrev)) / (mins(s.zalez) - mins(s.izgrev)), up = f >= 0 && f <= 1;
+  var ff = Math.max(0, Math.min(1, f)), ang = Math.PI * (1 - ff), x = 160 + Math.cos(ang) * 130, y = 100 - Math.sin(ang) * 82;
+  return '<div class="card"><div class="ttl">' + IC.sun + 'Слънце · ' + esc(s.den) + ' светлина</div>' +
+    '<svg class="sunarc" viewBox="0 0 320 110" preserveAspectRatio="none"><path d="M30 100 A130 82 0 0 1 290 100" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="2" stroke-dasharray="5 6"/>' +
+    '<line x1="10" y1="100" x2="310" y2="100" stroke="rgba(255,255,255,.2)" stroke-width="1.5"/>' +
+    (up ? '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="9" fill="#ffcf4a"/>' : '') + '</svg>' +
+    '<div class="sunrow"><div>' + esc(s.izgrev) + ' ч<small>изгрев</small></div><div style="text-align:right">' + esc(s.zalez) + ' ч<small>залез</small></div></div></div>';
+}
+
+function last24(d) {
+  var p = (d.posl24 || []).filter(function (x) { return x.t != null; });
+  if (p.length < 3) return '';
+  var W = 320, H = 170, L = 8, R = 8, T = 26, B = 40;
+  var mn = Math.min.apply(null, p.map(function (x) { return x.t; })), mx = Math.max.apply(null, p.map(function (x) { return x.t; })), rg = Math.max(mx - mn, 1);
+  var X = function (i) { return L + i * (W - L - R) / (p.length - 1); }, Y = function (t) { return T + (1 - (t - mn) / rg) * (H - T - B); };
+  var iMx = 0, iMn = 0; p.forEach(function (x, i) { if (x.t > p[iMx].t) iMx = i; if (x.t < p[iMn].t) iMn = i; });
+  var pts = p.map(function (x, i) { return X(i).toFixed(1) + ',' + Y(x.t).toFixed(1); });
+  var area = 'M' + X(0).toFixed(1) + ',' + (H - B) + ' L' + pts.join(' L') + ' L' + X(p.length - 1).toFixed(1) + ',' + (H - B) + ' Z';
+  var zero = (mn < 0 && mx > 0) ? '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(0).toFixed(1) + '" y2="' + Y(0).toFixed(1) + '" stroke="#7cc4ff" stroke-width="1.5" stroke-dasharray="4 4"/>' : '';
+  var lab = function (i, below) { var x = Math.max(22, Math.min(W - 22, X(i))); return '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(p[i].t).toFixed(1) + '" r="4" fill="#fff"/><text x="' + x.toFixed(1) + '" y="' + (Y(p[i].t) + (below ? 17 : -9)).toFixed(1) + '" fill="#fff" font-size="12" font-weight="700" text-anchor="middle">' + n1(p[i].t) + '°</text>'; };
+  var ticks = p.map(function (x, i) { return i % 6 === 0 ? '<text x="' + X(i).toFixed(1) + '" y="' + (H - 5) + '" fill="#8f9bcc" font-size="10" text-anchor="middle">' + esc(String(x.ch).substring(0, 2)) + ' ч</text>' : ''; }).join('');
+  return '<div class="card"><div class="ttl">' + IC.chart + 'Температура – последните 24 часа <span class="dim">(средно за час)</span></div>' +
+    '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9a3c" stop-opacity=".35"/><stop offset="1" stop-color="#ff9a3c" stop-opacity="0"/></linearGradient></defs>' +
+    '<path d="' + area + '" fill="url(#g)"/>' + zero + '<polyline points="' + pts.join(' ') + '" fill="none" stroke="#ff9a3c" stroke-width="2.5" stroke-linejoin="round"/>' +
+    lab(iMx, false) + (iMn !== iMx ? lab(iMn, true) : '') + ticks + '</svg></div>';
+}
+
+function extra(d) {
+  var z = d.zemPozhar || [];
+  if (!z.length) return '';
+  return '<div class="card"><div class="ttl">' + IC.globe + 'Земетресения и пожари (24 ч)</div><ul class="list">' +
+    z.map(function (x) { return '<li>' + esc(x.replace(/^[^А-Яа-я]+/, '')) + '</li>'; }).join('') + '</ul></div>';
+}
+
+function render(d) {
+  document.getElementById('app').innerHTML =
+    hero(d) + warnings(d) + hours(d) + rainBars(d) + days(d) + tiles(d) + today(d) + sun(d) + last24(d) + extra(d) +
+    '<div class="foot">Измерено от станцията в Тулово · Прогноза: ' + esc(d.iztochnik || 'Weather Underground') + ' и Open-Meteo<br>' +
+    'Въздух: CAMS (модел, не е мерено в Тулово) · Кодове: НИМХ<br>Обновено ' + esc(d.generirano || '') +
+    '<br><button class="btn" onclick="zaredi(true)">Обнови</button></div>';
+}
+
+// ---------- зареждане ----------
+function jsonp(url, ok, fail) {
+  var cb = 'cb' + Date.now(), s = document.createElement('script'), t = setTimeout(function () { fail(); }, 15000);
+  window[cb] = function (d) { clearTimeout(t); ok(d); delete window[cb]; s.remove(); };
+  s.onerror = function () { clearTimeout(t); fail(); };
+  s.src = url + '&cb=' + cb; document.body.appendChild(s);
+}
+function greshka() { document.getElementById('app').innerHTML = '<div class="center">Няма връзка с бота в момента.<br><button class="btn" onclick="zaredi(true)">Опитай пак</button></div>'; }
+function zaredi(ruchno) {
+  if (window.__DATA__ && !ruchno) { render(window.__DATA__); return; }
+  if (ruchno) document.getElementById('app').innerHTML = '<div class="center">Зареждане…</div>';
+  fetch(API + '&t=' + Date.now()).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(render)
+    .catch(function () { jsonp(API + '&t=' + Date.now(), render, greshka); });
+}
+
+function telegram() {
+  try {
+    var tg = window.Telegram && Telegram.WebApp;
+    if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor && tg.setHeaderColor('#2a3b7d'); tg.setBackgroundColor && tg.setBackgroundColor('#18265a'); }
+  } catch (e) {}
+}
+window.addEventListener('load', telegram);
+zaredi(false);
+</script>
+</body>
+</html>
